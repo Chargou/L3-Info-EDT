@@ -522,12 +522,12 @@ function goToday(){
 function dayDate(weekKey,dayName){const d=fromKey(weekKey);d.setDate(d.getDate()+DAY_INDEX[dayName]);return d}
 function isEventVisible(e){
   const cat=(e.category||"Tronc commun").toLowerCase();
-  if(cat==="projet" && (!selected.project || e.choice!==selected.project)) return false;
-  if(cat==="option" && !selected.options.includes(e.choice)) return false;
-  if(cat==="anglais"){
-    return !!(selected.english && e.choice===selected.english);
-  }
-  return selected.group==="Tous" || e.group==="Tous" || e.group===selected.group;
+  if(cat==="projet") return !!(selected.project && e.choice===selected.project);
+  if(cat==="option") return selected.options.includes(e.choice);
+  if(cat==="anglais") return !!(selected.english && e.choice===selected.english);
+  // Les groupes tronc commun ne s'appliquent qu'aux matières de tronc commun.
+  if(cat==="tronc commun") return selected.group==="Tous" || e.group==="Tous" || e.group===selected.group;
+  return true;
 }
 function nextCourseInWeek(weekKey,now){
   const today=dateKey(now), mins=now.getHours()*60+now.getMinutes();

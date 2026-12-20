@@ -5,14 +5,44 @@
     "pdf_created": "2026-12-18T11:16:56+01:00",
     "pdf_modified": "2026-12-18T11:16:56+01:00"
   },
-  "parsed_at": "2026-12-20T22:09:23Z",
+  "parsed_at": "2026-12-20T22:18:45Z",
   "parser_version": 1,
-  "event_count": 449,
+  "event_count": 472,
   "weeks": {
     "first": "04/01/27",
     "last": "31/05/27"
   },
-  "inconsistencies": [
+  "split_choices": {
+    "projet:WEB": [
+      "WEB1",
+      "WEB2"
+    ],
+    "option:AIDB": [
+      "AIDB1",
+      "AIDB2"
+    ],
+    "option:FAI": [
+      "FAI1",
+      "FAI2"
+    ],
+    "option:ISI": [
+      "ISI1",
+      "ISI2"
+    ],
+    "option:IA": [
+      "IA1",
+      "IA2"
+    ],
+    "option:ICH": [
+      "ICH1"
+    ]
+  },
+  "placeholder_groups": {
+    "G4": "ISI1",
+    "G4bis": "ISI1"
+  },
+  "inconsistencies": [],
+  "resolved_conflicts": [
     {
       "kind": "tronc_commun_option",
       "group": "G1",
@@ -25,11 +55,11 @@
         "room": "D104"
       },
       "option": {
-        "choice": "ISI",
+        "choice": "ISI1",
         "time": "15:45-17:45",
         "type": "TP",
-        "acronym": "ISI",
-        "group": "G1",
+        "acronym": "ISI1",
+        "group": "Tous",
         "room": "E203"
       },
       "other": null,
@@ -45,30 +75,78 @@
         "22/03/27",
         "29/03/27",
         "05/04/27"
-      ]
+      ],
+      "resolution": "ISI1 students use the BD2 TP session listed with placeholder groups G4/G4bis."
     },
     {
-      "kind": "tronc_commun_tronc_commun",
-      "group": "G1",
-      "day": "Jeudi",
+      "kind": "tronc_commun_option",
+      "group": "G2",
+      "day": "Mardi",
       "common": {
-        "time": "14:00-16:30",
-        "type": "Cours",
-        "acronym": "LPC",
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "BD2",
+        "group": "G2",
+        "room": "D202"
+      },
+      "option": {
+        "choice": "ISI1",
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "ISI1",
         "group": "Tous",
-        "room": "G Amphi"
+        "room": "E203"
       },
-      "option": null,
-      "other": {
-        "time": "14:00-16:30",
-        "type": "TD",
-        "acronym": "LPC",
-        "group": "G1",
-        "room": "B212"
-      },
+      "other": null,
       "weeks": [
-        "11/01/27"
-      ]
+        "11/01/27",
+        "18/01/27",
+        "25/01/27",
+        "01/02/27",
+        "08/02/27",
+        "01/03/27",
+        "08/03/27",
+        "15/03/27",
+        "22/03/27",
+        "29/03/27",
+        "05/04/27"
+      ],
+      "resolution": "ISI1 students use the BD2 TP session listed with placeholder groups G4/G4bis."
+    },
+    {
+      "kind": "tronc_commun_option",
+      "group": "G3",
+      "day": "Mardi",
+      "common": {
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "BD2",
+        "group": "G3",
+        "room": "C206"
+      },
+      "option": {
+        "choice": "ISI1",
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "ISI1",
+        "group": "Tous",
+        "room": "E203"
+      },
+      "other": null,
+      "weeks": [
+        "11/01/27",
+        "18/01/27",
+        "25/01/27",
+        "01/02/27",
+        "08/02/27",
+        "01/03/27",
+        "08/03/27",
+        "15/03/27",
+        "22/03/27",
+        "29/03/27",
+        "05/04/27"
+      ],
+      "resolution": "ISI1 students use the BD2 TP session listed with placeholder groups G4/G4bis."
     }
   ]
 }

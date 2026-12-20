@@ -17,6 +17,7 @@ Options:
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import re
@@ -58,7 +59,13 @@ DAY_GEOMETRY = {
     "Jeudi": {
         "x": (521.4, 655.7),
         "AM": {"x": (521.4, 590.2), "split": 555.8, "slots": [("09:00", "10:30"), ("10:45", "12:45")]},
-        "PM": {"x": (592.8, 655.7), "split": None, "slots": [("14:00", "16:30")]},
+        # Header shows one 14:00-16:30 block, but when it is split into two
+        # cells these are sequential (e.g. 1h30 cours + pause + 2h TD).
+        "PM": {
+            "x": (592.8, 655.7), "split": 623.7,
+            "slots": [("14:00", "15:30"), ("15:45", "17:45")],
+            "merged_slot": ("14:00", "16:30"),
+        },
     },
     "Vendredi": {
         "x": (660.7, 789.1),
@@ -356,14 +363,16 @@ def map_time(bbox: tuple[float, float, float, float]) -> tuple[str, tuple[str, s
         hx0, hx1 = geom[half]["x"]
         if x0 >= hx0 - 1.6 and x1 <= hx1 + 1.6:
             slots = geom[half]["slots"]
+            split = geom[half].get("split")
             if len(slots) == 1:
                 return day, slots[0]
-            split = geom[half]["split"]
             if x0 <= hx0 + 2 and x1 >= hx1 - 2:
+                if geom[half].get("merged_slot"):
+                    return day, geom[half]["merged_slot"]
                 return day, (slots[0][0], slots[1][1])
-            if x1 <= split + 2:
+            if split is not None and x1 <= split + 2:
                 return day, slots[0]
-            return day, slots[1]
+            return day, slots[-1]
     raise ValueError(f"Cannot map x-range {x0}-{x1} to a time slot on {day}")
 
 
@@ -802,6 +811,100 @@ def build_choices_rows(config: dict) -> list[list]:
     return rows
 
 
+def group_suffix(group: str) -> str:
+    m = re.match(r"^G(\d+(?:bis)?)$", str(group or ""), re.I)
+    if m:
+        return m.group(1)
+    return re.sub(r"[^A-Za-z0-9]+", "", str(group))
+
+
+def split_suffix_key(suffix: str) -> tuple[int, str]:
+    m = re.match(r"(\d+)", suffix)
+    return (int(m.group(1)) if m else 999, suffix)
+
+
+def resolve_option_splits(events: list[dict], config: dict) -> tuple[list[dict], dict, dict]:
+    """Turn grouped option/project entries into separate choices.
+
+    Tronc commun group labels (G1, G2, ...) only apply to common courses.
+    On option/project events, a group label instead means that the option or
+    project is split into several parallel groups (e.g. ISI1 / ISI2).
+    """
+    split_suffixes: dict[tuple[str, str], set[str]] = {}
+    for e in events:
+        kind = (e.get("Categorie") or "").lower()
+        if kind not in ("projet", "option"):
+            continue
+        group = e.get("Groupe") or "Tous"
+        if group == "Tous":
+            continue
+        base = e.get("Choix") or e.get("Acronyme")
+        if not base:
+            continue
+        split_suffixes.setdefault((kind, base), set()).add(group_suffix(group))
+
+    split_map = {
+        key: sorted(suffixes, key=split_suffix_key)
+        for key, suffixes in split_suffixes.items()
+    }
+
+    new_events: list[dict] = []
+    for e in events:
+        kind = (e.get("Categorie") or "").lower()
+        if kind not in ("projet", "option"):
+            new_events.append(e)
+            continue
+        base = e.get("Choix") or e.get("Acronyme")
+        suffixes = split_map.get((kind, base))
+        if not suffixes:
+            ne = dict(e)
+            ne["Groupe"] = "Tous"
+            new_events.append(ne)
+            continue
+        if (e.get("Groupe") or "Tous") == "Tous":
+            # Shared part of a split option/project (e.g. the common lecture):
+            # duplicate it for every split choice.
+            for suffix in suffixes:
+                sid = f"{base}{suffix}"
+                ne = dict(e)
+                ne["Choix"] = sid
+                ne["Acronyme"] = sid
+                ne["Groupe"] = "Tous"
+                new_events.append(ne)
+        else:
+            sid = f"{base}{group_suffix(e['Groupe'])}"
+            ne = dict(e)
+            ne["Choix"] = sid
+            ne["Acronyme"] = sid
+            ne["Groupe"] = "Tous"
+            new_events.append(ne)
+
+    new_config = copy.deepcopy(config)
+    for kind_key, cfg_key in (("projet", "projects"), ("option", "options")):
+        entries = []
+        for item in config[cfg_key]:
+            base = item["id"]
+            suffixes = split_map.get((kind_key, base))
+            if not suffixes:
+                entries.append(copy.deepcopy(item))
+                continue
+            for suffix in suffixes:
+                sid = f"{base}{suffix}"
+                ni = copy.deepcopy(item)
+                ni["id"] = sid
+                ni["label"] = f"{item.get('label', base)}{suffix}"
+                ni["full_name"] = f"{item['full_name']} — groupe {suffix}"
+                ni["aliases"] = [sid, base, f"{base} {suffix}", *item.get("aliases", [])]
+                entries.append(ni)
+        new_config[cfg_key] = entries
+
+    split_info = {
+        f"{kind}:{base}": [f"{base}{suffix}" for suffix in suffixes]
+        for (kind, base), suffixes in split_map.items()
+    }
+    return new_events, new_config, split_info
+
+
 def detect_inconsistencies(events: list[dict]) -> list[dict]:
     """Find recurring timetable clashes (common courses vs options, common vs common)."""
     regular = [
@@ -893,12 +996,38 @@ def detect_inconsistencies(events: list[dict]) -> list[dict]:
     return result
 
 
+def separate_known_conflicts(inconsistencies: list[dict], config: dict) -> tuple[list[dict], list[dict]]:
+    rules = config.get("known_conflict_resolutions") or []
+    unresolved = []
+    resolved = []
+    for inc in inconsistencies:
+        match = None
+        if inc.get("kind") == "tronc_commun_option":
+            common = inc["common"]
+            option = inc["option"]
+            for rule in rules:
+                if (
+                    rule.get("common_acronym") == common.get("acronym")
+                    and rule.get("common_type") == common.get("type")
+                    and rule.get("option_choice") == option.get("choice")
+                ):
+                    match = rule
+                    break
+        if match:
+            entry = copy.deepcopy(inc)
+            entry["resolution"] = match.get("note", "")
+            resolved.append(entry)
+        else:
+            unresolved.append(inc)
+    return unresolved, resolved
+
+
 def format_inconsistency(c: dict) -> str:
     common = c["common"]
     common_txt = f"{common['type']} {common['acronym']} ({common['group']}, {common['time']}, salle {common['room']})"
     if c["kind"] == "tronc_commun_option":
         opt = c["option"]
-        other_txt = f"option {opt['choice']} — {opt['type']} {opt['group']} ({opt['time']}, salle {opt['room']})"
+        other_txt = f"option {opt['choice']} — {opt['type']} ({opt['time']}, salle {opt['room']})"
     else:
         other = c["other"]
         other_txt = f"{other['type']} {other['acronym']} ({other['group']}, {other['time']}, salle {other['room']})"
@@ -1017,13 +1146,16 @@ def main() -> int:
     config = load_config()
     blocks = extract_blocks(pdf)
     events, warnings = parse_blocks(blocks, config)
+    events, output_config, split_info = resolve_option_splits(events, config)
     events = sort_events(events)
-    inconsistencies = detect_inconsistencies(events)
+    inconsistencies, resolved_conflicts = separate_known_conflicts(
+        detect_inconsistencies(events), output_config
+    )
     if warnings:
         print("Avertissements de parsing :", file=sys.stderr)
         for w in warnings:
             print("  -", w, file=sys.stderr)
-    write_workbook(events, config, args.output)
+    write_workbook(events, output_config, args.output)
 
     doc = pymupdf.open(pdf)
     metadata = doc.metadata or {}
@@ -1041,7 +1173,10 @@ def main() -> int:
             "first": events[0]["Date du Lundi de début de semaine"] if events else None,
             "last": events[-1]["Date du Lundi de début de semaine"] if events else None,
         },
+        "split_choices": split_info,
+        "placeholder_groups": output_config.get("placeholder_groups", {}),
         "inconsistencies": inconsistencies,
+        "resolved_conflicts": resolved_conflicts,
     }
     args.meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"planning.xlsx généré : {len(events)} événements, {len(blocks)} blocs.")
@@ -1050,6 +1185,10 @@ def main() -> int:
         print(f"Incohérences horaires détectées ({len(inconsistencies)}) :")
         for inc in inconsistencies:
             print("  -", format_inconsistency(inc))
+    if resolved_conflicts:
+        print(f"Conflits connus/résolus ({len(resolved_conflicts)}) :")
+        for inc in resolved_conflicts:
+            print("  -", format_inconsistency(inc), "→", inc.get("resolution", ""))
     if warnings:
         return 3
     return 0

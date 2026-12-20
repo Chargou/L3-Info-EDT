@@ -129,5 +129,17 @@
       "full_name": "Bases de Données",
       "aliases": ["BD2", "BD 2", "BD"]
     }
+  ],
+  "placeholder_groups": {
+    "G4": "ISI1",
+    "G4bis": "ISI1"
+  },
+  "known_conflict_resolutions": [
+    {
+      "common_acronym": "BD2",
+      "common_type": "TP",
+      "option_choice": "ISI1",
+      "note": "ISI1 students use the BD2 TP session listed with placeholder groups G4/G4bis."
+    }
   ]
 }
