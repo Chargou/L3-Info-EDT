@@ -802,6 +802,109 @@ def build_choices_rows(config: dict) -> list[list]:
     return rows
 
 
+def detect_inconsistencies(events: list[dict]) -> list[dict]:
+    """Find recurring timetable clashes (common courses vs options, common vs common)."""
+    regular = [
+        e for e in events
+        if e.get("Créneau") and e.get("Jour") in DAY_ORDER
+    ]
+    if not regular:
+        return []
+    groups = sorted(
+        {e["Groupe"] for e in regular if e.get("Groupe") and e["Groupe"] != "Tous"},
+        key=lambda g: (int(re.sub(r"\D", "", g) or 0), g),
+    )
+    if not groups:
+        return []
+
+    def applicable(e: dict, group: str) -> bool:
+        return e.get("Groupe") in ("Tous", group)
+
+    def interval(e: dict) -> tuple[int, int]:
+        start, end = e["Créneau"].split("-", 1)
+        return hhmm_to_min(start), hhmm_to_min(end)
+
+    def brief(e: dict) -> dict:
+        return {
+            "time": e.get("Créneau"),
+            "type": e.get("Type"),
+            "acronym": e.get("Acronyme"),
+            "group": e.get("Groupe"),
+            "room": e.get("Salle"),
+        }
+
+    patterns: dict[tuple, dict] = {}
+    for e1 in regular:
+        cat1 = (e1.get("Categorie") or "").lower()
+        if cat1 not in ("tronc commun", "option"):
+            continue
+        s1, f1 = interval(e1)
+        for e2 in regular:
+            if e1 is e2:
+                continue
+            cat2 = (e2.get("Categorie") or "").lower()
+            if e1["Date du Lundi de début de semaine"] != e2["Date du Lundi de début de semaine"]:
+                continue
+            if e1["Jour"] != e2["Jour"]:
+                continue
+            s2, f2 = interval(e2)
+            if not (s1 < f2 and s2 < f1):
+                continue
+            kind = None
+            if cat1 == "tronc commun" and cat2 == "option":
+                kind = "tronc_commun_option"
+            elif cat1 == "tronc commun" and cat2 == "tronc commun":
+                # Avoid reporting the same pair twice; unchanged events are deduped below.
+                if (e1.get("Acronyme"), e1.get("Type"), e1.get("Groupe"), e1.get("Salle"), e1.get("Créneau")) > (
+                    e2.get("Acronyme"), e2.get("Type"), e2.get("Groupe"), e2.get("Salle"), e2.get("Créneau")
+                ):
+                    continue
+                kind = "tronc_commun_tronc_commun"
+            if kind is None:
+                continue
+            for group in groups:
+                if not (applicable(e1, group) and applicable(e2, group)):
+                    continue
+                key = (
+                    kind, group, e1["Jour"],
+                    e1.get("Créneau"), e1.get("Type"), e1.get("Acronyme"), e1.get("Groupe"), e1.get("Salle"),
+                    e2.get("Choix") if kind == "tronc_commun_option" else "",
+                    e2.get("Créneau"), e2.get("Type"), e2.get("Acronyme"), e2.get("Groupe"), e2.get("Salle"),
+                )
+                entry = patterns.setdefault(key, {
+                    "kind": kind,
+                    "group": group,
+                    "day": e1["Jour"],
+                    "common": brief(e1),
+                    "option": ({
+                        "choice": e2.get("Choix"),
+                        **brief(e2),
+                    } if kind == "tronc_commun_option" else None),
+
+                    "other": brief(e2) if kind == "tronc_commun_tronc_commun" else None,
+                    "weeks": set(),
+                })
+                entry["weeks"].add(e1["Date du Lundi de début de semaine"])
+    result = []
+    for entry in patterns.values():
+        entry["weeks"] = sorted(entry["weeks"], key=date_sort_key)
+        result.append(entry)
+    result.sort(key=lambda c: (c["kind"], c["group"], DAY_ORDER.index(c["day"]), c["common"].get("time") or "", str(c.get("option") or c.get("other"))))
+    return result
+
+
+def format_inconsistency(c: dict) -> str:
+    common = c["common"]
+    common_txt = f"{common['type']} {common['acronym']} ({common['group']}, {common['time']}, salle {common['room']})"
+    if c["kind"] == "tronc_commun_option":
+        opt = c["option"]
+        other_txt = f"option {opt['choice']} — {opt['type']} {opt['group']} ({opt['time']}, salle {opt['room']})"
+    else:
+        other = c["other"]
+        other_txt = f"{other['type']} {other['acronym']} ({other['group']}, {other['time']}, salle {other['room']})"
+    return f"{c['group']} — {c['day']} : {common_txt} ⨯ {other_txt} [{len(c['weeks'])} semaine(s) : {', '.join(c['weeks'])}]"
+
+
 def sort_events(events: list[dict]) -> list[dict]:
     day_idx = {d: i for i, d in enumerate(DAY_ORDER)}
     day_idx["SEMAINE"] = -1
@@ -899,6 +1002,9 @@ def main() -> int:
     if args.check:
         if recorded == digest:
             print(f"OK : PDF inchangé ({digest})")
+            known = manifest.get("inconsistencies") or []
+            if known:
+                print(f"({len(known)} incohérence(s) horaire(s) connue(s) dans planning-meta.json)")
             return 0
         print(f"MODIFIÉ : PDF {digest}")
         print(f"           attendu {recorded or '(aucune empreinte enregistrée)'}")
@@ -912,6 +1018,7 @@ def main() -> int:
     blocks = extract_blocks(pdf)
     events, warnings = parse_blocks(blocks, config)
     events = sort_events(events)
+    inconsistencies = detect_inconsistencies(events)
     if warnings:
         print("Avertissements de parsing :", file=sys.stderr)
         for w in warnings:
@@ -934,10 +1041,15 @@ def main() -> int:
             "first": events[0]["Date du Lundi de début de semaine"] if events else None,
             "last": events[-1]["Date du Lundi de début de semaine"] if events else None,
         },
+        "inconsistencies": inconsistencies,
     }
     args.meta.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"planning.xlsx généré : {len(events)} événements, {len(blocks)} blocs.")
     print(f"Empreinte PDF : {digest}")
+    if inconsistencies:
+        print(f"Incohérences horaires détectées ({len(inconsistencies)}) :")
+        for inc in inconsistencies:
+            print("  -", format_inconsistency(inc))
     if warnings:
         return 3
     return 0

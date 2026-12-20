@@ -5,11 +5,70 @@
     "pdf_created": "2026-12-18T11:16:56+01:00",
     "pdf_modified": "2026-12-18T11:16:56+01:00"
   },
-  "parsed_at": "2026-12-20T21:51:25Z",
+  "parsed_at": "2026-12-20T22:09:23Z",
   "parser_version": 1,
   "event_count": 449,
   "weeks": {
     "first": "04/01/27",
     "last": "31/05/27"
-  }
+  },
+  "inconsistencies": [
+    {
+      "kind": "tronc_commun_option",
+      "group": "G1",
+      "day": "Mardi",
+      "common": {
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "BD2",
+        "group": "G1",
+        "room": "D104"
+      },
+      "option": {
+        "choice": "ISI",
+        "time": "15:45-17:45",
+        "type": "TP",
+        "acronym": "ISI",
+        "group": "G1",
+        "room": "E203"
+      },
+      "other": null,
+      "weeks": [
+        "11/01/27",
+        "18/01/27",
+        "25/01/27",
+        "01/02/27",
+        "08/02/27",
+        "01/03/27",
+        "08/03/27",
+        "15/03/27",
+        "22/03/27",
+        "29/03/27",
+        "05/04/27"
+      ]
+    },
+    {
+      "kind": "tronc_commun_tronc_commun",
+      "group": "G1",
+      "day": "Jeudi",
+      "common": {
+        "time": "14:00-16:30",
+        "type": "Cours",
+        "acronym": "LPC",
+        "group": "Tous",
+        "room": "G Amphi"
+      },
+      "option": null,
+      "other": {
+        "time": "14:00-16:30",
+        "type": "TD",
+        "acronym": "LPC",
+        "group": "G1",
+        "room": "B212"
+      },
+      "weeks": [
+        "11/01/27"
+      ]
+    }
+  ]
 }
