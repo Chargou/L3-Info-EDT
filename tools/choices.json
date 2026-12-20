@@ -1,0 +1,133 @@
+{
+  "projects": [
+    {
+      "id": "GLA",
+      "label": "GLA",
+      "full_name": "Génie Logiciel",
+      "active": true,
+      "aliases": ["GLA"]
+    },
+    {
+      "id": "PFA",
+      "label": "PFA",
+      "full_name": "Programmation Fonctionnelle Avancée",
+      "active": true,
+      "aliases": ["PFA"]
+    },
+    {
+      "id": "PCII",
+      "label": "PCII",
+      "full_name": "Programmation Concurrentielle et Interfaces Interactives",
+      "active": true,
+      "aliases": ["PCII"]
+    },
+    {
+      "id": "IBI",
+      "label": "IBI",
+      "full_name": "Science des Données en Bioinformatique",
+      "active": true,
+      "aliases": ["IBI", "SD"]
+    },
+    {
+      "id": "PFUI",
+      "label": "PFUI",
+      "full_name": "Previsualization of Future User Interfaces",
+      "active": false,
+      "aliases": ["PFUI"]
+    },
+    {
+      "id": "CMS",
+      "label": "CMS",
+      "full_name": "Création de Micro Startup",
+      "active": true,
+      "aliases": ["CMS"]
+    },
+    {
+      "id": "WEB",
+      "label": "Web",
+      "full_name": "Projet Web",
+      "active": true,
+      "aliases": ["Web", "Prog Web", "WEB"]
+    }
+  ],
+  "options": [
+    {
+      "id": "IT",
+      "label": "IT",
+      "full_name": "Informatique Théorique",
+      "active": true,
+      "aliases": ["IT"]
+    },
+    {
+      "id": "ICH",
+      "label": "ICH",
+      "full_name": "Interaction Centrée sur l'Humain",
+      "active": true,
+      "aliases": ["ICH", "Interaction Centrée sur l'Humain"]
+    },
+    {
+      "id": "IA",
+      "label": "IA",
+      "full_name": "IA Symbolique",
+      "active": true,
+      "aliases": ["IA", "IA Symbolique"]
+    },
+    {
+      "id": "JV3D",
+      "label": "JV3D",
+      "full_name": "Programmation de Jeux Vidéo 3D",
+      "active": true,
+      "aliases": ["JV3D", "Programmation Jeux Vidéo 3D", "Program. Jeux Vidéo 3D"]
+    },
+    {
+      "id": "AIDB",
+      "label": "AIDB",
+      "full_name": "Analyse Informatique de Données Biologiques",
+      "active": true,
+      "aliases": ["AIDB", "Bio Info"]
+    },
+    {
+      "id": "IOC",
+      "label": "IOC",
+      "full_name": "Introduction à l'Optimisation Combinatoire",
+      "active": true,
+      "aliases": ["IOC", "Intro. à l'Optimisation Combinatoire"]
+    },
+    {
+      "id": "FAI",
+      "label": "FAI",
+      "full_name": "Fairness en IA",
+      "active": true,
+      "aliases": ["FAI", "Fairness"]
+    },
+    {
+      "id": "ISI",
+      "label": "ISI",
+      "full_name": "Introduction à la Sécurité Informatique",
+      "active": true,
+      "aliases": ["ISI", "Int. À la sécurité Info."]
+    }
+  ],
+  "english_groups": [
+    {"id": "A", "label": "A", "full_name": "Anglais", "room": "317", "start": "08:15", "end": "10:15", "active": true},
+    {"id": "B", "label": "B", "full_name": "Anglais", "room": "311", "start": "10:30", "end": "12:30", "active": true},
+    {"id": "C", "label": "C", "full_name": "Anglais", "room": "315", "start": "10:30", "end": "12:30", "active": true},
+    {"id": "D", "label": "D", "full_name": "Anglais", "room": "317", "start": "10:30", "end": "12:30", "active": true},
+    {"id": "E", "label": "E", "full_name": "Anglais", "room": "313", "start": "10:30", "end": "12:30", "active": true},
+    {"id": "F", "label": "F", "full_name": "Anglais", "room": "315", "start": "08:15", "end": "10:15", "active": true}
+  ],
+  "common_courses": [
+    {
+      "id": "LPC",
+      "label": "LPC",
+      "full_name": "Langage de programmation et Compilation",
+      "aliases": ["LPC", "Langage de programmation et Compilation"]
+    },
+    {
+      "id": "BD2",
+      "label": "BD2",
+      "full_name": "Bases de Données",
+      "aliases": ["BD2", "BD 2", "BD"]
+    }
+  ]
+}

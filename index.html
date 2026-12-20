@@ -27,6 +27,7 @@ main{padding:18px;max-width:1500px;margin:auto}.week-nav{display:flex;gap:8px;al
 .special{grid-column:1/-1;padding:22px;background:#fff7ed;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
 .special b{font-size:17px}.special p{margin:6px 0 0;color:#7c2d12}.special .kind{display:inline-block;margin-bottom:6px;padding:3px 8px;border-radius:999px;background:#fed7aa;color:#9a3412;font-weight:700;font-size:11px}
 .day-special{position:absolute;left:5px;right:5px;border-radius:8px;padding:10px;background:#fff7ed;border:1px solid #fdba74;color:#7c2d12;box-shadow:0 1px 3px #0001;cursor:pointer}
+.day-special .meta{font-size:11px;margin-top:4px;color:#7c2d12}
 .empty{grid-column:1/-1;padding:30px;text-align:center;color:var(--muted)}
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;color:var(--muted);font-size:12px}.pill{padding:3px 8px;border-radius:999px;background:#fff;border:1px solid var(--line)}
 .overlay{position:fixed;inset:0;background:#0f172a73;display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
@@ -41,7 +42,18 @@ main{padding:18px;max-width:1500px;margin:auto}.week-nav{display:flex;gap:8px;al
 .pop-link{align-self:flex-start;color:var(--accent);text-decoration:none;font-weight:600}
 .pop-link:hover{text-decoration:underline}
 .pop-none{color:var(--muted);font-size:13px}
-@media(max-width:800px){.calendar{grid-template-columns:45px repeat(5,minmax(120px,1fr));overflow-x:auto}.status{width:100%;margin-left:0}}
+.building{font-weight:700;color:#7c2d12}
+.multi{position:relative}
+.multi-panel{position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:300px;max-width:360px;max-height:60vh;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0002;padding:6px}
+.multi-panel[hidden]{display:none}
+.multi-option{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer}
+.multi-option:hover{background:#f1f5f9}
+.multi-option input{margin-top:2px}
+.multi-option small{display:block;color:var(--muted);font-size:12px}
+.multi-option.disabled{opacity:.45;cursor:not-allowed}
+.source-meta{color:var(--muted);font-size:12px;margin-top:12px;line-height:1.5}
+.source-meta code{font-size:11px}
+@media(max-width:800px){.calendar{grid-template-columns:45px repeat(5,minmax(120px,1fr));overflow-x:auto}.status{width:100%;margin-left:0}.multi-panel{left:auto;right:0}}
 </style>
 </head>
 <body>
@@ -49,7 +61,13 @@ main{padding:18px;max-width:1500px;margin:auto}.week-nav{display:flex;gap:8px;al
 <h1>Calendrier hebdomadaire du planning</h1>
 <div class="toolbar">
 <label class="btn">📄 Charger un autre Excel <input id="file" type="file" accept=".xlsx,.xls" hidden></label>
-<select id="group"><option value="Tous">Tous les groupes</option></select>
+<select id="group" aria-label="Groupe"><option value="Tous">Tous les groupes</option></select>
+<select id="project" aria-label="Projet"><option value="">Projet : choisir…</option></select>
+<div class="multi" id="optionsMulti">
+  <button class="btn" id="optionsToggle" type="button" aria-haspopup="true" aria-expanded="false">Options : aucune</button>
+  <div class="multi-panel" id="optionsPanel" hidden></div>
+</div>
+<select id="english" aria-label="Groupe d'anglais"><option value="">Anglais : choisir…</option></select>
 <button class="btn" id="prev">← Semaine précédente</button>
 <button class="btn" id="today">Aujourd’hui</button>
 <button class="btn" id="next">Semaine suivante →</button>
@@ -59,11 +77,38 @@ main{padding:18px;max-width:1500px;margin:auto}.week-nav{display:flex;gap:8px;al
 <main>
 <div class="week-nav"><div class="week-title" id="weekTitle">Chargement…</div></div>
 <div id="calendar"></div>
+<div class="source-meta" id="sourceMeta"></div>
 </main>
 <script>
 const DAYS=["Lundi","Mardi","Mercredi","Jeudi","Vendredi"];
 const DAY_INDEX=Object.fromEntries(DAYS.map((d,i)=>[d,i]));
+const STORAGE_KEY="edt.selection.v2";
 let events=[], specialWeeks=new Map(), weeks=[], currentIndex=0;
+let courses=new Map();
+const DEFAULT_CHOICES={
+  projects:[
+    {id:"GLA",label:"GLA",fullName:"Génie Logiciel"},
+    {id:"PFA",label:"PFA",fullName:"Programmation Fonctionnelle Avancée"},
+    {id:"PCII",label:"PCII",fullName:"Programmation Concurrentielle et Interfaces Interactives"},
+    {id:"IBI",label:"IBI",fullName:"Science des Données en Bioinformatique"},
+    {id:"CMS",label:"CMS",fullName:"Création de Micro Startup"},
+    {id:"WEB",label:"Web",fullName:"Projet Web"}
+  ],
+  options:[
+    {id:"IT",label:"IT",fullName:"Informatique Théorique"},
+    {id:"ICH",label:"ICH",fullName:"Interaction Centrée sur l'Humain"},
+    {id:"IA",label:"IA",fullName:"IA Symbolique"},
+    {id:"JV3D",label:"JV3D",fullName:"Programmation de Jeux Vidéo 3D"},
+    {id:"AIDB",label:"AIDB",fullName:"Analyse Informatique de Données Biologiques"},
+    {id:"IOC",label:"IOC",fullName:"Introduction à l'Optimisation Combinatoire"},
+    {id:"FAI",label:"FAI",fullName:"Fairness en IA"},
+    {id:"ISI",label:"ISI",fullName:"Introduction à la Sécurité Informatique"}
+  ],
+  english:["A","B","C","D","E","F"].map(id=>({id,label:id,fullName:"Anglais"}))
+};
+let choices={projects:[...DEFAULT_CHOICES.projects],options:[...DEFAULT_CHOICES.options],english:[...DEFAULT_CHOICES.english]};
+function defaultState(){return {group:"Tous",project:"",options:[],english:""};}
+let selected=defaultState();
 
 const $=id=>document.getElementById(id);
 function pad(n){return String(n).padStart(2,"0")}
@@ -97,24 +142,191 @@ function fmtShort(d){return d.toLocaleDateString("fr-FR",{weekday:"short",day:"2
 function normalizeGroup(g){return String(g??"Tous").trim()||"Tous"}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function fmtTime(m){return `${pad(Math.floor(m/60))}:${pad(m%60)}`}
+function roomHtml(e){
+  if(e.building && e.room) return `<span class="building">${esc(e.building)}</span> — salle ${esc(e.room)}`;
+  if(e.building) return `<span class="building">${esc(e.building)}</span>`;
+  return esc(e.room||"");
+}
+
+// ---- Persisted selection state (localStorage + URL hash) ------------------
+function loadStoredState(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    return raw?JSON.parse(raw):null;
+  }catch(e){return null;}
+}
+function parseHashState(){
+  const raw=decodeURIComponent(location.hash.replace(/^#/,"")).trim();
+  if(!raw) return null;
+  if(!raw.includes("=")) return {group:raw};
+  const p=new URLSearchParams(raw);
+  const patch={};
+  if(p.has("group")) patch.group=p.get("group");
+  if(p.has("project")) patch.project=p.get("project");
+  if(p.has("english")) patch.english=p.get("english");
+  if(p.has("options")) patch.options=p.get("options").split(",").map(s=>s.trim()).filter(Boolean);
+  return patch;
+}
+function isParamHash(){
+  const raw=decodeURIComponent(location.hash.replace(/^#/,"")).trim();
+  return raw.includes("=");
+}
+function applyStatePatch(patch){
+  if(!patch||typeof patch!=="object") return;
+  if(typeof patch.group==="string") selected.group=patch.group||"Tous";
+  if(typeof patch.project==="string") selected.project=patch.project;
+  if(typeof patch.english==="string") selected.english=patch.english;
+  if(Array.isArray(patch.options)) selected.options=[...new Set(patch.options.filter(x=>typeof x==="string"))];
+}
+(function initStateFromStorage(){
+  selected=defaultState();
+  const hash=parseHashState();
+  if(hash && isParamHash()){
+    applyStatePatch(hash);
+  }else{
+    applyStatePatch(loadStoredState()||{});
+    if(hash) applyStatePatch(hash);
+  }
+})();
+function sanitizeState(){
+  const groupVals=[...$("group").options].map(o=>o.value);
+  if(!groupVals.includes(selected.group)) selected.group="Tous";
+  if(!choices.projects.some(p=>p.id===selected.project)) selected.project="";
+  selected.options=[...new Set(selected.options)].filter(id=>choices.options.some(o=>o.id===id)).slice(0,2);
+  if(!choices.english.some(e=>e.id===selected.english)) selected.english="";
+}
+function persistState(){
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(selected));}catch(e){}
+  const p=new URLSearchParams();
+  if(selected.group && selected.group!=="Tous") p.set("group",selected.group);
+  if(selected.project) p.set("project",selected.project);
+  if(selected.options.length) p.set("options",selected.options.join(","));
+  if(selected.english) p.set("english",selected.english);
+  const h=p.toString();
+  try{
+    history.replaceState(null,"",location.pathname+location.search+(h?"#"+h:""));
+  }catch(e){}
+}
+
+// ---- Choices / selectors --------------------------------------------------
+function isActive(v){
+  if(v==null||v==="") return true;
+  return !["non","false","0","no"].includes(String(v).trim().toLowerCase());
+}
+function loadChoices(ws){
+  if(!ws){
+    choices={
+      projects:DEFAULT_CHOICES.projects.map(x=>({...x})),
+      options:DEFAULT_CHOICES.options.map(x=>({...x})),
+      english:DEFAULT_CHOICES.english.map(x=>({...x}))
+    };
+    return;
+  }
+  const rows=XLSX.utils.sheet_to_json(ws,{defval:null,raw:true});
+  const lists={projects:[],options:[],english:[]};
+  for(const r of rows){
+    if(!isActive(r["Actif"])) continue;
+    const id=String(r["ID"]??"").trim();
+    if(!id) continue;
+    const type=String(r["Type"]??"").trim().toLowerCase();
+    const item={
+      id,
+      label:String(r["Label"]??id).trim()||id,
+      fullName:String(r["Full name"]??"").trim(),
+      aliases:String(r["Aliases"]??"").trim()
+    };
+    if(type==="projet") lists.projects.push(item);
+    else if(type==="option") lists.options.push(item);
+    else if(type==="anglais") lists.english.push(item);
+  }
+  choices={
+    projects:lists.projects.length?lists.projects:DEFAULT_CHOICES.projects.map(x=>({...x})),
+    options:lists.options.length?lists.options:DEFAULT_CHOICES.options.map(x=>({...x})),
+    english:lists.english.length?lists.english:DEFAULT_CHOICES.english.map(x=>({...x}))
+  };
+}
+function populateChoiceSelects(){
+  $("project").innerHTML='<option value="">Projet : choisir…</option>'+
+    choices.projects.map(p=>`<option value="${esc(p.id)}">${esc(p.label)}${p.fullName&&p.fullName!==p.label?` — ${esc(p.fullName)}`:""}</option>`).join("");
+  $("english").innerHTML='<option value="">Anglais : choisir…</option>'+
+    choices.english.map(g=>`<option value="${esc(g.id)}">Groupe ${esc(g.label)}</option>`).join("");
+  const panel=$("optionsPanel");
+  panel.innerHTML=choices.options.length
+    ? choices.options.map(o=>`<label class="multi-option"><input type="checkbox" value="${esc(o.id)}"><span><b>${esc(o.label)}</b>${o.fullName?`<small>${esc(o.fullName)}</small>`:""}</span></label>`).join("")
+    : '<div class="pop-none">Aucune option disponible</div>';
+  panel.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.addEventListener("change",()=>{
+    const id=cb.value;
+    let opts=[...selected.options];
+    if(cb.checked){
+      if(!opts.includes(id)){
+        if(opts.length>=2){cb.checked=false;return;}
+        opts.push(id);
+      }
+    }else{
+      opts=opts.filter(x=>x!==id);
+    }
+    selected.options=opts;
+    commitState();
+  }));
+}
+function updateOptionsLabel(){
+  const labels=selected.options.map(id=>{
+    const o=choices.options.find(x=>x.id===id);
+    return o?o.label:id;
+  });
+  const btn=$("optionsToggle");
+  btn.textContent="Options : "+(labels.length?labels.join(" + "):"aucune")+" ▾";
+  btn.title=selected.options.map(id=>{
+    const o=choices.options.find(x=>x.id===id);
+    return o?`${o.label} — ${o.fullName}`:id;
+  }).join(" ; ");
+}
+function syncControls(){
+  $("group").value=selected.group;
+  $("project").value=selected.project;
+  $("english").value=selected.english;
+  document.querySelectorAll("#optionsPanel input[type=checkbox]").forEach(cb=>{
+    const checked=selected.options.includes(cb.value);
+    cb.checked=checked;
+    cb.disabled=!checked && selected.options.length>=2;
+    const label=cb.closest(".multi-option");
+    if(label) label.classList.toggle("disabled",cb.disabled);
+  });
+  updateOptionsLabel();
+}
+function commitState(){
+  sanitizeState();
+  persistState();
+  syncControls();
+  render();
+  scrollToFocus();
+}
+
+// ---- Popup / data loading -------------------------------------------------
 function openEventPopup(e){
   const course=e.course;
   const name=course?(course.fullName||e.activity):e.activity;
   let html=`<button class="modal-close" type="button" aria-label="Fermer">×</button><div class="modal-body">`;
   html+=`<div class="pop-type">${esc(e.type||"Événement")}</div>`;
   if(name)html+=`<div class="pop-course">${esc(name)}</div>`;
-  html+=`<div class="pop-line">${fmtTime(e.start)}–${fmtTime(e.end)}</div>`;
+  if(e.allDay)html+=`<div class="pop-line">Journée</div>`;
+  else html+=`<div class="pop-line">${fmtTime(e.start)}–${fmtTime(e.end)}</div>`;
   if(e.group)html+=`<div class="pop-line">${esc(e.group==="Tous"?"Tous les groupes":e.group)}</div>`;
-  if(e.room)html+=`<div class="pop-line">${esc(e.room)}</div>`;
+  if(e.room||e.building)html+=`<div class="pop-line">${roomHtml(e)}</div>`;
   if(course){
-    const link=(href,label,missing)=>href
-      ? `<a class="pop-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
-      : `<span class="pop-none">${esc(missing)}</span>`;
-    html+='<div class="pop-links">';
-    html+=link(course.links.ecampus,"Ecampus","Pas de lien Ecampus pour ce cours");
-    html+=link(course.links.website,"Site web","Pas de site web pour ce cours");
-    html+=link(course.links.drive,"Drive","Pas de dossier Drive pour ce cours");
-    html+='</div>';
+    const links=[
+      ["ecampus","Ecampus","Pas de lien Ecampus pour ce cours"],
+      ["website","Site web","Pas de site web pour ce cours"],
+      ["drive","Drive","Pas de dossier Drive pour ce cours"]
+    ];
+    if(links.some(([key])=>course.links[key])){
+      const link=(href,label,missing)=>href
+        ? `<a class="pop-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`
+        : `<span class="pop-none">${esc(missing)}</span>`;
+      html+='<div class="pop-links">';
+      for(const [key,label,missing] of links) html+=link(course.links[key],label,missing);
+      html+='</div>';
+    }
   }
   html+='</div>';
   document.body.insertAdjacentHTML("beforeend",`<div class="overlay" id="popupOverlay"><div class="modal" role="dialog" aria-modal="true">${html}</div></div>`);
@@ -147,20 +359,20 @@ function buildCourses(rows){
 }
 async function readWorkbook(arrayBuffer){
   const wb=XLSX.read(arrayBuffer,{type:"array",cellDates:true});
-  const wsEvents=wb.Sheets["Evenements"], wsCourses=wb.Sheets["Courses"];
+  const wsEvents=wb.Sheets["Evenements"], wsCourses=wb.Sheets["Courses"], wsChoices=wb.Sheets["Choices"];
   if(!wsEvents)throw new Error("Feuille « Evenements » introuvable dans le classeur.");
   if(!wsCourses)throw new Error("Feuille « Courses » introuvable dans le classeur.");
-  const courses=buildCourses(XLSX.utils.sheet_to_json(wsCourses,{defval:null,raw:true}));
+  courses=buildCourses(XLSX.utils.sheet_to_json(wsCourses,{defval:null,raw:true}));
+  loadChoices(wsChoices);
   const rows=XLSX.utils.sheet_to_json(wsEvents,{defval:null,raw:true});
-  loadRows(rows,courses);
+  loadRows(rows);
 }
 async function loadDefault(){
   try{
     const res=await fetch("./planning.xlsx",{cache:"no-store"});
     if(!res.ok)throw new Error("planning.xlsx introuvable ("+res.status+")");
     await readWorkbook(await res.arrayBuffer());
-    $("status").textContent=`Planning par défaut — ${events.length} événements`;
-    applyHashGroup();
+    $("status").textContent=`Planning par défaut — ${events.length + specialWeeks.size} événements`;
     goToday();
   }catch(e){
     $("status").textContent="Impossible de charger planning.xlsx";
@@ -169,7 +381,22 @@ async function loadDefault(){
     Sur GitHub Pages, vérifiez que <b>planning.xlsx</b> est bien dans le même dossier.</div>`;
   }
 }
-function loadRows(rows,courses){
+async function loadMeta(){
+  try{
+    const res=await fetch("./planning-meta.json",{cache:"no-store"});
+    if(!res.ok)return;
+    const meta=await res.json();
+    const src=meta.source||{};
+    const parts=[];
+    if(src.file)parts.push(`Source : ${esc(src.file)}`);
+    const pdfDate=src.pdf_modified||src.pdf_created;
+    if(pdfDate){const d=new Date(pdfDate);if(!isNaN(d))parts.push(`PDF du ${d.toLocaleDateString("fr-FR")}`);}
+    if(meta.parsed_at){const d=new Date(meta.parsed_at);if(!isNaN(d))parts.push(`planning généré le ${d.toLocaleString("fr-FR")}`);}
+    if(src.sha256)parts.push(`SHA-256 : <code title="${esc(src.sha256)}">${esc(src.sha256.slice(0,16))}…</code>`);
+    $("sourceMeta").innerHTML=parts.join(" · ");
+  }catch(e){}
+}
+function loadRows(rows){
   events=[]; specialWeeks=new Map();
   for(const r of rows){
     const weekDate=parseDate(r["Date du Lundi de début de semaine"]);
@@ -182,21 +409,24 @@ function loadRows(rows,courses){
     const course=courses.get(normalizeName(subjectAcronym))||null;
     const fullName=course?course.fullName:"";
     const group=normalizeGroup(r["Groupe"]), room=r["Salle"], source=r["Texte source"];
+    const category=String(r["Categorie"]??"").trim()||"Tronc commun";
+    const choice=String(r["Choix"]??"").trim();
+    const building=String(r["Batiment"]??"").trim();
     // Une ligne SEMAINE représente toute la semaine (PARTIELS, Vacances, etc.).
     if(day.toUpperCase()==="SEMAINE"){
-      specialWeeks.set(weekKey,{type,activity,group,room,text:source,wholeWeek:true,subjectAcronym,course,fullName});
+      specialWeeks.set(weekKey,{type,activity,group,room,text:source,wholeWeek:true,subjectAcronym,course,fullName,category,choice,building});
       continue;
     }
     const idx=DAY_INDEX[day];
     if(idx===undefined)continue;
-    // Un jour férié occupe la journée entière, même si un créneau est indiqué.
-    if(type.toLowerCase()==="férié"){
-      events.push({week:weekKey,day,start:7*60,end:20*60,type,activity,group,room,source,allDay:true,subjectAcronym,course,fullName});
+    // Un jour férié (ou une ligne spéciale sans créneau) occupe toute la journée.
+    if(type.toLowerCase()==="férié" || !r["Créneau"]){
+      events.push({week:weekKey,day,start:7*60,end:20*60,type,activity,group,room,source,allDay:true,subjectAcronym,course,fullName,category,choice,building});
       continue;
     }
     const t=timeParts(r["Créneau"]);
     if(t){
-      events.push({week:weekKey,day,start:t[0],end:t[1],type,activity,group,room,source,subjectAcronym,course,fullName});
+      events.push({week:weekKey,day,start:t[0],end:t[1],type,activity,group,room,source,subjectAcronym,course,fullName,category,choice,building});
     }
   }
   events.forEach((e,i)=>e._id=i);
@@ -204,22 +434,48 @@ function loadRows(rows,courses){
   const groups=[...new Set(events.map(e=>e.group).concat([...specialWeeks.values()].map(e=>e.group)).filter(g=>g!=="Tous"))]
     .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   $("group").innerHTML='<option value="Tous">Tous les groupes</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
-  applyHashGroup();
-  currentIndex=0; render();
+  populateChoiceSelects();
+  sanitizeState();
+  syncControls();
+  persistState();
+  currentIndex=0;
 }
 $("file").addEventListener("change",async e=>{
   const f=e.target.files[0];if(!f)return;
-  try{await readWorkbook(await f.arrayBuffer());$("status").textContent=`${f.name} — ${events.length} événements`;goToday()}
+  try{await readWorkbook(await f.arrayBuffer());$("status").textContent=`${f.name} — ${events.length + specialWeeks.size} événements`;goToday()}
   catch(err){alert("Impossible de lire ce fichier Excel : "+err.message)}
 });
 $("group").addEventListener("change",()=>{
-  const v=$("group").value;
-  history.replaceState(null,"", v==="Tous" ? location.pathname+location.search : location.pathname+location.search+"#"+encodeURIComponent(v));
-  render();
-  scrollToFocus();
+  selected.group=$("group").value||"Tous";
+  commitState();
+});
+$("project").addEventListener("change",()=>{
+  selected.project=$("project").value;
+  commitState();
+});
+$("english").addEventListener("change",()=>{
+  selected.english=$("english").value;
+  commitState();
+});
+$("optionsToggle").addEventListener("click",ev=>{
+  ev.stopPropagation();
+  const panel=$("optionsPanel");
+  panel.hidden=!panel.hidden;
+  $("optionsToggle").setAttribute("aria-expanded",String(!panel.hidden));
+});
+document.addEventListener("click",ev=>{
+  const multi=$("optionsMulti");
+  if(!multi.contains(ev.target)){
+    $("optionsPanel").hidden=true;
+    $("optionsToggle").setAttribute("aria-expanded","false");
+  }
 });
 window.addEventListener("hashchange",()=>{
-  applyHashGroup();
+  selected=defaultState();
+  applyStatePatch(parseHashState()||{});
+  sanitizeState();
+  syncControls();
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(selected));}catch(e){}
   render();
 });
 $("calendar").addEventListener("click",ev=>{
@@ -228,18 +484,15 @@ $("calendar").addEventListener("click",ev=>{
   const e=events[+el.dataset.id];
   if(e)openEventPopup(e);
 });
-function applyHashGroup(){
-  const raw=decodeURIComponent(location.hash.replace(/^#/,"")).trim();
-  if(!raw || raw.toLowerCase()==="tous"){ $("group").value="Tous"; return; }
-  const opts=[...$("group").options];
-  const found=opts.find(o=>o.value.toLowerCase()===raw.toLowerCase());
-  $("group").value=found ? found.value : "Tous";
-}
-$("prev").onclick=()=>{if(currentIndex>0){currentIndex--;render()}}
-$("next").onclick=()=>{if(currentIndex<weeks.length-1){currentIndex++;render()}}
+$("prev").onclick=()=>{if(currentIndex>0){currentIndex--;render()}};
+$("next").onclick=()=>{if(currentIndex<weeks.length-1){currentIndex++;render()}};
 $("today").onclick=goToday;
 window.addEventListener("keydown",e=>{
-  if(e.key==="Escape"){const o=$("popupOverlay");if(o)o.remove();return}
+  if(e.key==="Escape"){
+    const o=$("popupOverlay");
+    if(o){o.remove();return}
+    if(!$("optionsPanel").hidden){$("optionsPanel").hidden=true;$("optionsToggle").setAttribute("aria-expanded","false");return}
+  }
   if($("popupOverlay"))return;
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const t=e.target;
@@ -267,10 +520,19 @@ function goToday(){
   currentIndex=i;render();scrollToFocus();
 }
 function dayDate(weekKey,dayName){const d=fromKey(weekKey);d.setDate(d.getDate()+DAY_INDEX[dayName]);return d}
+function isEventVisible(e){
+  const cat=(e.category||"Tronc commun").toLowerCase();
+  if(cat==="projet" && (!selected.project || e.choice!==selected.project)) return false;
+  if(cat==="option" && !selected.options.includes(e.choice)) return false;
+  if(cat==="anglais"){
+    return !!(selected.english && e.choice===selected.english);
+  }
+  return selected.group==="Tous" || e.group==="Tous" || e.group===selected.group;
+}
 function nextCourseInWeek(weekKey,now){
-  const today=dateKey(now), mins=now.getHours()*60+now.getMinutes(), group=$("group").value;
+  const today=dateKey(now), mins=now.getHours()*60+now.getMinutes();
   const list=events
-    .filter(e=>e.week===weekKey&&!e.allDay&&(group==="Tous"||e.group==="Tous"||e.group===group))
+    .filter(e=>e.week===weekKey&&!e.allDay&&isEventVisible(e))
     .sort((a,b)=>dayDate(weekKey,a.day)-dayDate(weekKey,b.day)||a.start-b.start);
   for(const e of list){
     const dk=dateKey(dayDate(weekKey,e.day));
@@ -315,13 +577,15 @@ function render(){
   const cal=$("calendar");
   if(!weeks.length){$("weekTitle").textContent="Aucune donnée";cal.innerHTML='<div class="empty">Aucune donnée exploitable.</div>';return}
   const wk=fromKey(weeks[currentIndex]), key=weeks[currentIndex], sp=specialWeeks.get(key);
-  $("weekTitle").textContent=`Semaine du ${fmtDate(wk)}${sp?` — ${sp.type||"Semaine spéciale"}`:""}`;
+  $("weekTitle").textContent=`Semaine du ${fmtDate(wk)}${sp?` — ${sp.text||sp.type||"Semaine spéciale"}`:""}`;
   if(sp){
+    const title=sp.text||sp.type||"Semaine spéciale";
+    const detail=title.toLowerCase()!==String(sp.type||"").toLowerCase()?title:"";
     cal.innerHTML=`<div class="special"><div class="kind">${esc(sp.type||"Semaine spéciale")}</div>
-      <b>${esc(sp.type||"Semaine spéciale")}</b>${sp.room?`<p>${esc(sp.room)}</p>`:""}${sp.activity?`<p>${esc(sp.activity)}</p>`:""}</div>`;
+      ${detail?`<b>${esc(detail)}</b>`:""}${sp.room?`<p>${esc(sp.room)}</p>`:""}${sp.activity&&sp.activity.toLowerCase()!==String(title).toLowerCase()&&sp.activity.toLowerCase()!==String(sp.type||"").toLowerCase()?`<p>${esc(sp.activity)}</p>`:""}</div>`;
     return;
   }
-  const group=$("group").value, visible=events.filter(e=>e.week===key&&(group==="Tous"||e.group==="Tous"||e.group===group));
+  const visible=events.filter(e=>e.week===key&&isEventVisible(e));
   const start=7*60,end=20*60,h=60;
   const todayKeyStr=dateKey(new Date());
   const todayName=DAYS.find((_,i)=>{const d=new Date(wk);d.setDate(d.getDate()+i);return dateKey(d)===todayKeyStr});
@@ -335,8 +599,10 @@ function render(){
     const dayEvents=visible.filter(e=>e.day===day && !e.allDay);
     const allDay=visible.filter(e=>e.day===day && e.allDay);
     allDay.forEach(e=>{
+      const label=(e.type==="Férié"?"FÉRIÉ":(e.type||"ÉVÉNEMENT")).toUpperCase();
+      const detail=(e.activity && e.activity.toLowerCase()!==(e.type||"").toLowerCase())?e.activity:"";
       html+=`<div class="day-special" data-id="${e._id}" style="top:5px;height:${13*h-10}px">
-        <strong>FÉRIÉ</strong>${e.activity?`<div class="meta">${esc(e.activity)}</div>`:""}${e.source?`<div class="meta">${esc(e.source)}</div>`:""}
+        <strong>${esc(label)}</strong>${detail?`<div class="meta">${esc(detail)}</div>`:""}${e.source&&e.source.toLowerCase()!==String(e.activity||"").toLowerCase()&&e.source.toLowerCase()!==(e.type||"").toLowerCase()?`<div class="meta">${esc(e.source)}</div>`:""}
       </div>`;
     });
 
@@ -366,11 +632,11 @@ function render(){
       cluster.forEach(e=>{
         const top=(e.start-start)*h/60, height=Math.max(38,(e.end-e.start)*h/60-6);
         const width=100/total, left=e._col*width;
-        const evTitle=[e.type,e.fullName||e.activity,e.group,e.room].filter(Boolean).join(" — ");
+        const evTitle=[e.type,e.fullName||e.activity,e.group,e.room?`${e.building?e.building+" ":""}${e.room}`:e.building].filter(Boolean).join(" — ");
         html+=`<div class="event" data-id="${e._id}" data-day="${esc(day)}" data-start="${e.start}" style="top:${top}px;height:${height}px;left:calc(${left}% + 5px);width:calc(${width}% - 10px)" title="${esc(evTitle)}">
           <strong>${esc(e.type)}${e.activity?` · ${esc(e.activity)}`:""}</strong>
           <div class="meta">${pad(Math.floor(e.start/60))}:${pad(e.start%60)}–${pad(Math.floor(e.end/60))}:${pad(e.end%60)}</div>
-          <div class="meta">${e.group!=="Tous"?`<span class="group">${esc(e.group)}</span> · `:""}${esc(e.room||"")}</div>
+          <div class="meta">${e.group!=="Tous"?`<span class="group">${esc(e.group)}</span> · `:""}${roomHtml(e)}</div>
         </div>`;
       });
     }
@@ -378,6 +644,7 @@ function render(){
   }
   html+='</div>';cal.innerHTML=html;positionNowLine();
 }
+loadMeta();
 loadDefault();
 </script>
 </body>

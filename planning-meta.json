@@ -1,0 +1,15 @@
+{
+  "source": {
+    "file": "Maquette 2026 2027 L3 INFO Janvier à Juin (Provisoire) 15 12 2026-1.pdf",
+    "sha256": "d2e69ad3f1c865831d7d0ffa420a4c0388cfee2874e530982ef42d3bf4378bf3",
+    "pdf_created": "2026-12-18T11:16:56+01:00",
+    "pdf_modified": "2026-12-18T11:16:56+01:00"
+  },
+  "parsed_at": "2026-12-20T21:51:25Z",
+  "parser_version": 1,
+  "event_count": 449,
+  "weeks": {
+    "first": "04/01/27",
+    "last": "31/05/27"
+  }
+}
