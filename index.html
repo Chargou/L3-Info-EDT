@@ -106,7 +106,7 @@ const DEFAULT_CHOICES={
   ],
   english:["A","B","C","D","E","F"].map(id=>({id,label:id,fullName:"Anglais"}))
 };
-let choices={projects:[...DEFAULT_CHOICES.projects],options:[...DEFAULT_CHOICES.options],english:[...DEFAULT_CHOICES.english]};
+let choices={projects:[...DEFAULT_CHOICES.projects],options:[...DEFAULT_CHOICES.options],english:[...DEFAULT_CHOICES.english],placeholderGroups:{}};
 function defaultState(){return {group:"Tous",project:"",options:[],english:""};}
 let selected=defaultState();
 
@@ -218,12 +218,13 @@ function loadChoices(ws){
     choices={
       projects:DEFAULT_CHOICES.projects.map(x=>({...x})),
       options:DEFAULT_CHOICES.options.map(x=>({...x})),
-      english:DEFAULT_CHOICES.english.map(x=>({...x}))
+      english:DEFAULT_CHOICES.english.map(x=>({...x})),
+      placeholderGroups:{}
     };
     return;
   }
   const rows=XLSX.utils.sheet_to_json(ws,{defval:null,raw:true});
-  const lists={projects:[],options:[],english:[]};
+  const lists={projects:[],options:[],english:[],placeholderGroups:{}};
   for(const r of rows){
     if(!isActive(r["Actif"])) continue;
     const id=String(r["ID"]??"").trim();
@@ -238,11 +239,13 @@ function loadChoices(ws){
     if(type==="projet") lists.projects.push(item);
     else if(type==="option") lists.options.push(item);
     else if(type==="anglais") lists.english.push(item);
+    else if(type==="groupe factice" && item.fullName) lists.placeholderGroups[id]=item.fullName;
   }
   choices={
     projects:lists.projects.length?lists.projects:DEFAULT_CHOICES.projects.map(x=>({...x})),
     options:lists.options.length?lists.options:DEFAULT_CHOICES.options.map(x=>({...x})),
-    english:lists.english.length?lists.english:DEFAULT_CHOICES.english.map(x=>({...x}))
+    english:lists.english.length?lists.english:DEFAULT_CHOICES.english.map(x=>({...x})),
+    placeholderGroups:lists.placeholderGroups
   };
 }
 function populateChoiceSelects(){
@@ -431,7 +434,8 @@ function loadRows(rows){
   }
   events.forEach((e,i)=>e._id=i);
   weeks=[...new Set([...events.map(e=>e.week),...specialWeeks.keys()])].sort();
-  const groups=[...new Set(events.map(e=>e.group).concat([...specialWeeks.values()].map(e=>e.group)).filter(g=>g!=="Tous"))]
+  const placeholderGroups=choices.placeholderGroups||{};
+  const groups=[...new Set(events.map(e=>e.group).concat([...specialWeeks.values()].map(e=>e.group)).filter(g=>g!=="Tous" && !Object.prototype.hasOwnProperty.call(placeholderGroups,g)))]
     .sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   $("group").innerHTML='<option value="Tous">Tous les groupes</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join("");
   populateChoiceSelects();
@@ -526,7 +530,25 @@ function isEventVisible(e){
   if(cat==="option") return selected.options.includes(e.choice);
   if(cat==="anglais") return !!(selected.english && e.choice===selected.english);
   // Les groupes tronc commun ne s'appliquent qu'aux matières de tronc commun.
-  if(cat==="tronc commun") return selected.group==="Tous" || e.group==="Tous" || e.group===selected.group;
+  if(cat==="tronc commun"){
+    const placeholderGroups=choices.placeholderGroups||{};
+    if(Object.prototype.hasOwnProperty.call(placeholderGroups,e.group)){
+      return selected.options.includes(placeholderGroups[e.group]);
+    }
+    // Pour un choix optionnel avec groupe factice (ex. ISI1), remplacer la
+    // séance de tronc commun correspondante par la séance factice.
+    const activePlaceholderOptions=new Set(Object.values(placeholderGroups).filter(opt=>selected.options.includes(opt)));
+    if(activePlaceholderOptions.size){
+      const key=`${e.activity||""}|${e.type||""}`;
+      for(const pe of events){
+        if((pe.category||"").toLowerCase()!=="tronc commun") continue;
+        if(!Object.prototype.hasOwnProperty.call(placeholderGroups,pe.group)) continue;
+        if(!activePlaceholderOptions.has(placeholderGroups[pe.group])) continue;
+        if(`${pe.activity||""}|${pe.type||""}`===key) return false;
+      }
+    }
+    return selected.group==="Tous" || e.group==="Tous" || e.group===selected.group;
+  }
   return true;
 }
 function nextCourseInWeek(weekKey,now){

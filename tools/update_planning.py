@@ -808,6 +808,10 @@ def build_choices_rows(config: dict) -> list[list]:
                 "oui" if item.get("active", True) else "non",
                 "; ".join(dict.fromkeys(a for a in aliases if a)) or None,
             ])
+    # Placeholder tronc commun groups (e.g. G4/G4bis for ISI1) are hidden from
+    # the group selector and shown only for their associated option.
+    for group, option_id in (config.get("placeholder_groups") or {}).items():
+        rows.append([group, "Groupe factice", group, option_id, "oui", None])
     return rows
 
 
