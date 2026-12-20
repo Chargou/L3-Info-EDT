@@ -48,10 +48,13 @@ sert de TP BD2 de remplacement pour les étudiants `ISI1`.
 À confirmer :
 - Les étudiants `ISI1` sont-ils bien tous concernés, quel que soit leur groupe de tronc commun ?
 - Comment sont-ils répartis entre `E204` et `E205` ?
-- **Point bloquant potentiel** : le créneau placeholder `G4/G4bis` du mercredi 10:45–12:45
-  chevauche `TD LPC G2/C105` et `G3/B107` du mercredi 10:45–12:45. Si des étudiants de
-  `G2` ou `G3` choisissent `ISI1`, ils auraient donc un nouveau conflit. Faut-il un autre
-  créneau ou `ISI1` est-il réservé à certains groupes ?
+- **Point bloquant pour G2/G3** : le créneau placeholder `G4/G4bis` du mercredi 10:45–12:45
+  chevauche `TD LPC G2/C105` et `G3/B107` du mercredi 10:45–12:45. Les étudiants de `G2`
+  et `G3` ne peuvent donc pas suivre `ISI1` : ils doivent nécessairement être en `ISI2`
+  (TP le mercredi 08:30–10:30, sans conflit avec BD2/LPC). Merci de confirmer que :
+  - `G2` et `G3` sont bien orientés vers `ISI2`,
+  - `ISI1` est bien réservé aux `G1` (ou à certains groupes seulement),
+  - la répartition `G1 → ISI1` / `G2,G3 → ISI2` est la bonne.
 
 ## 3. LPC du jeudi 11/01 à 14:00
 
